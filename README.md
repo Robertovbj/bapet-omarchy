@@ -28,6 +28,10 @@ models.
 
 Before editing `hyprland.lua` or `shell.json`, the installer saves a `.bak.<timestamp>` copy.
 
+Symlinked configs (from stow or another dotfiles tool) stay links: the installer writes to the file the
+link points to. If your `hyprland.lua` already loads `hypr.bapet` in any form, such as
+`pcall(require, "hypr.bapet")`, it is left alone.
+
 You can pin a BApet version, use a fork or change the install folder:
 
 ```sh

@@ -29,6 +29,31 @@ die() { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 
 backup() { [ -f "$1" ] && cp "$1" "$1.bak.$STAMP" && echo "   backup: $1.bak.$STAMP"; return 0; }
 
+# Config files may be symlinks into a dotfiles repo (stow and friends). Plain
+# `install`, `mv` and `sed -i` would replace the link with a regular file, so
+# always write to the file the link points to.
+real_path() { readlink -f -- "$1"; }
+
+install_config() { # mode src dest
+  local mode=$1 src=$2 dest=$3
+  if [ -L "$dest" ]; then
+    local target
+    target="$(real_path "$dest")"
+    if cmp -s "$src" "$target"; then
+      echo "   unchanged: $dest -> $target"
+    else
+      cp -- "$src" "$target"
+      echo "   updated linked file: $target"
+    fi
+  else
+    install -m "$mode" "$src" "$dest"
+  fi
+}
+
+# hyprland.lua already loads the rules if it mentions the module in any form,
+# e.g. require("hypr.bapet") or pcall(require, "hypr.bapet").
+loads_rules() { grep -qE "[\"']hypr\.bapet[\"']" "$1"; }
+
 stop_app() {
   pkill -f "^$BAPET_HOME/venv/bin/python -m bapet" 2>/dev/null || true
 }
@@ -46,7 +71,7 @@ uninstall() {
   if [ -f "$HYPR_DIR/hyprland.lua" ] && grep -qF "$REQUIRE_LINE" "$HYPR_DIR/hyprland.lua"; then
     backup "$HYPR_DIR/hyprland.lua"
     # Older installs wrote the comment in Portuguese; remove either version.
-    sed -i "/^-- BApet: pet window rules\.$/d; /^-- BApet: regras das janelas dos pets\.$/d; /^require(\"hypr\.bapet\")$/d" "$HYPR_DIR/hyprland.lua"
+    sed -i --follow-symlinks "/^-- BApet: pet window rules\.$/d; /^-- BApet: regras das janelas dos pets\.$/d; /^require(\"hypr\.bapet\")$/d" "$HYPR_DIR/hyprland.lua"
   fi
   rm -f "$HYPR_DIR/bapet.lua"
   command -v hyprctl >/dev/null && hyprctl reload >/dev/null || true
@@ -57,7 +82,7 @@ uninstall() {
     jq --arg id "$PLUGIN_ID" --arg tray "$TRAY_ID" '
       .bar.layout |= with_entries(.value |= (if type == "array" then map(select(.id != $id)) else . end))
       | (.bar.layout.right[]? | select(.id == "omarchy.tray") | .hidden) |= ((. // []) - [$tray])
-    ' "$SHELL_JSON" > "$SHELL_JSON.tmp" && mv "$SHELL_JSON.tmp" "$SHELL_JSON"
+    ' "$SHELL_JSON" > "$SHELL_JSON.tmp" && mv "$SHELL_JSON.tmp" "$(real_path "$SHELL_JSON")"
   fi
   rm -rf "$PLUGIN_DIR"
 
@@ -136,8 +161,10 @@ sed "s|@BIN_DIR@|$BIN_DIR|g" "$HERE/applications/bluearchive-desktop-pet.desktop
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA_DIR/applications" 2>/dev/null || true
 
 say "Installing Hyprland rules"
-install -m 644 "$HERE/hypr/bapet.lua" "$HYPR_DIR/bapet.lua"
-if ! grep -qF "$REQUIRE_LINE" "$HYPR_DIR/hyprland.lua"; then
+install_config 644 "$HERE/hypr/bapet.lua" "$HYPR_DIR/bapet.lua"
+if loads_rules "$HYPR_DIR/hyprland.lua"; then
+  echo "   hyprland.lua already loads hypr.bapet"
+else
   backup "$HYPR_DIR/hyprland.lua"
   printf '\n%s\n%s\n' "$REQUIRE_COMMENT" "$REQUIRE_LINE" >> "$HYPR_DIR/hyprland.lua"
 fi
@@ -161,7 +188,7 @@ if [ -f "$SHELL_JSON" ] && jq -e '.bar.layout.right[]? | select(.id == "omarchy.
   if ! jq -e --arg tray "$TRAY_ID" '.bar.layout.right[] | select(.id == "omarchy.tray") | (.hidden // []) | index($tray)' "$SHELL_JSON" >/dev/null; then
     backup "$SHELL_JSON"
     jq --arg tray "$TRAY_ID" '(.bar.layout.right[] | select(.id == "omarchy.tray") | .hidden) |= ((. // []) + [$tray])' \
-      "$SHELL_JSON" > "$SHELL_JSON.tmp" && mv "$SHELL_JSON.tmp" "$SHELL_JSON"
+      "$SHELL_JSON" > "$SHELL_JSON.tmp" && mv "$SHELL_JSON.tmp" "$(real_path "$SHELL_JSON")"
   fi
 fi
 
