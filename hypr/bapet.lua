@@ -25,4 +25,12 @@ o.window(pet, {
 o.window(pet, { no_focus = true })
 o.window({ class = "^BlueArchiveDesktopPet$", tag = "bapet-touch" }, { no_focus = false })
 
+-- Omarchy's titlebars (the hyprbars plugin) go on every floating window, pets
+-- included. Turn them off for pets, the same way Omarchy does for PiP. The plugin
+-- may be missing or not loaded yet (it reloads the config once it is in), so
+-- only add the rule when it is there.
+if hl.plugin and hl.plugin.hyprbars then
+  hl.window_rule({ match = { class = "^BlueArchiveDesktopPet$", title = "^Desktop Pet( — .*)?$" }, ["hyprbars:no_bar"] = true })
+end
+
 o.bind("SUPER + ALT + P", "Desktop pets: drag or click through", "bapet-ghost toggle")

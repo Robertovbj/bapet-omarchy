@@ -80,6 +80,9 @@ by default, and `bapet-ghost` adds a `bapet-touch` tag that hands them the mouse
 The bar plugin talks to BApet only through the tray item (StatusNotifierItem) the app already publishes.
 It draws that menu itself, so new menu items in BApet show up without changes here.
 
+Omarchy 4 puts titlebars (the hyprbars plugin) on every floating window, and pets float. The rules turn
+them off for pets with `hyprbars:no_bar`, the same rule Omarchy uses for picture-in-picture.
+
 ## Limitations
 
 - A pet added while interactive mode is on starts out click-through. Press `SUPER+ALT+P` twice.
